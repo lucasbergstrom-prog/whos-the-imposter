@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}*{-webkit-tap-highlight-color:transparent}</style>
+<title>Who's the Imposter</title>
+<meta name="claude:search" content="Who's the Imposter is a pass-and-play party game for one phone. Everyone sees a secret word except the imposter, who has to bluff through a round of clues and a vote. Modes include Classic, After Dark, Brain Rot and Name Drop, with a timer and scoreboard. Similar to Spyfall or Among Us style social deduction.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: single-column game shell (max 460px); one screen per phase, primary action pinned to the bottom; mode sets the accent */
+:root{
+  --bg:#0f0e13; --surface:#1a1820; --surface-2:#24212c; --line:rgba(255,255,255,.08); --fg:#f4f1ea; --dim:#a29eac; --paper:#f6f1e6; --ink:#17151b;
+  --accent:#ff5a3c; --on-accent:#fff; --good:#3fd18a; --bad:#ff5a5a;
+  --display:"Bowlby One","Arial Black",Impact,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+body[data-mode=classic]{--accent:#ff5a3c;--on-accent:#fff}
+body[data-mode=adult]{--accent:#e8417f;--on-accent:#fff}
+body[data-mode=brainrot]{--accent:#b6f23a;--on-accent:#14170b}
+body[data-mode=names]{--accent:#ffc53d;--on-accent:#1b1406}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.4;
+  background-image:radial-gradient(90% 55% at 50% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 70%);background-attachment:fixed;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 0;transition:background-color .3s}
+.wrap{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-height:100%;padding-bottom:110px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* top bar */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.logo{font-family:var(--display);font-size:1.15rem;letter-spacing:.02em;line-height:1;display:flex;align-items:center;gap:8px}
+.logo i{width:12px;height:12px;border-radius:3px;background:var(--accent);transform:rotate(45deg);display:inline-block}
+.pill{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;border-radius:999px;background:var(--surface);color:var(--dim);border:1px solid var(--line);white-space:nowrap}
+.pill b{color:var(--accent);font-weight:700}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;color:var(--dim)}
+.iconbtn svg{width:20px;height:20px}
+
+/* hero */
+.hero{padding:10px 2px 4px}
+.hero h1{font-family:var(--display);font-size:clamp(2.6rem,13vw,3.6rem);line-height:.92;margin:0;letter-spacing:-.01em}
+.hero h1 span{color:var(--accent);display:block}
+.hero p{margin:10px 0 0;color:var(--dim);max-width:34ch}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px}
+.label{font-family:var(--mono);font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 10px;display:flex;justify-content:space-between;gap:8px}
+.label em{font-style:normal;color:var(--fg)}
+
+/* modes */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode{position:relative;text-align:left;border:1.5px solid var(--line);background:var(--surface);border-radius:16px;padding:14px 12px 12px;display:flex;flex-direction:column;gap:6px;min-height:118px;overflow:hidden;transition:transform .15s,border-color .2s}
+.mode:active{transform:scale(.97)}
+.mode .glyph{font-family:var(--display);font-size:1.7rem;line-height:1;color:var(--mc)}
+.mode .mn{font-weight:800;font-size:1rem}
+.mode .md{font-size:.8rem;color:var(--dim);line-height:1.3}
+.mode[aria-pressed=true]{border-color:var(--mc);background:color-mix(in srgb,var(--mc) 13%,var(--surface))}
+.mode[aria-pressed=true]::after{content:"";position:absolute;top:12px;right:12px;width:18px;height:18px;border-radius:50%;background:var(--mc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%23111' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.mode .age{position:absolute;bottom:10px;right:10px;font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;color:var(--dim)}
+
+/* players */
+.players{display:flex;flex-direction:column;gap:6px}
+.prow{display:flex;gap:8px;align-items:center}
+.av{width:34px;height:34px;flex:none;border-radius:10px;display:grid;place-items:center;font-weight:800;font-size:.9rem;color:#111}
+input[type=text]{flex:1;min-width:0;font:inherit;font-weight:700;padding:9px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--fg)}
+input[type=text]:focus{outline:none;border-color:var(--accent)}
+.x{border:0;background:none;color:var(--dim);font-size:1.4rem;width:34px;height:34px;border-radius:9px;flex:none}
+.x:hover:not(:disabled){background:var(--surface-2);color:var(--bad)}
+.x:disabled{opacity:.25;cursor:default}
+.add{border:1.5px dashed var(--line);background:transparent;border-radius:10px;padding:10px;color:var(--dim);font-weight:700;margin-top:4px}
+.add:hover{color:var(--fg);border-color:var(--dim)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-weight:700;font-size:.85rem;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--surface-2);color:var(--dim)}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+.opts{display:flex;flex-direction:column}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.opt:first-of-type{border-top:0;padding-top:2px}
+.opt .ol{font-weight:700}
+.opt .os{font-size:.8rem;color:var(--dim)}
+.stepper{display:flex;align-items:center;gap:4px;background:var(--surface-2);border-radius:12px;padding:3px;flex:none}
+.stepper button{width:34px;height:34px;border-radius:9px;border:0;background:transparent;font-weight:800;font-size:1.15rem}
+.stepper button:hover{background:var(--line)}
+.stepper output{font-family:var(--mono);font-weight:700;min-width:3.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.seg{display:flex;background:var(--surface-2);border-radius:12px;padding:3px;gap:2px;flex:none}
+.seg button{border:0;background:transparent;padding:8px 10px;border-radius:9px;font-weight:700;font-size:.82rem;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--ink)}
+.switch{width:46px;height:28px;border-radius:999px;border:0;background:var(--surface-2);position:relative;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--dim);transition:transform .2s,background .2s}
+.switch[aria-pressed=true]{background:var(--accent)}
+.switch[aria-pressed=true]::after{transform:translateX(18px);background:var(--on-accent)}
+
+/* bottom action bar */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:linear-gradient(to top,var(--bg) 62%,transparent)}
+.dock .in{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.dock .row{display:flex;gap:8px}
+.btn{font-weight:800;font-size:1.05rem;padding:16px 18px;border-radius:16px;border:0;width:100%;background:var(--accent);color:var(--on-accent);box-shadow:0 5px 0 color-mix(in srgb,var(--accent) 55%,#000);transition:transform .08s,box-shadow .08s,opacity .2s}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 55%,#000)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.sec{background:var(--surface-2);color:var(--fg);box-shadow:0 5px 0 #0a090d}
+.btn.sec:active{box-shadow:0 2px 0 #0a090d}
+.btn small{display:block;font-weight:600;font-size:.75rem;opacity:.75;margin-top:2px}
+.err{color:var(--bad);font-weight:700;font-size:.88rem;text-align:center;margin:0}
+
+/* pass & reveal */
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;padding-top:6px}
+.eyebrow{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.who{font-family:var(--display);font-size:clamp(2.1rem,10vw,3rem);line-height:1;margin:0;overflow-wrap:anywhere;text-wrap:balance}
+.secret{width:min(100%,330px);aspect-ratio:5/7;max-height:54vh;border:0;background:none;padding:0;perspective:1400px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.flip{position:relative;width:100%;height:100%;transition:transform .32s cubic-bezier(.3,.7,.2,1);transform-style:preserve-3d}
+.secret.open .flip{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;box-shadow:0 24px 50px rgba(0,0,0,.5)}
+.back{background:var(--accent);color:var(--on-accent);background-image:repeating-linear-gradient(-45deg,rgba(0,0,0,.08) 0 12px,transparent 12px 24px)}
+.back .ring{width:96px;height:96px;border-radius:50%;border:4px solid currentColor;display:grid;place-items:center;font-family:var(--display);font-size:3.2rem;line-height:1}
+.back .hold{font-weight:800;font-size:1.05rem}
+.back .hs{font-size:.82rem;opacity:.8;max-width:22ch}
+.front{background:var(--paper);color:var(--ink);transform:rotateY(180deg)}
+.front .tag{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7b7584}
+.front .word{font-family:var(--display);font-size:clamp(1.9rem,9vw,2.6rem);line-height:1.02;overflow-wrap:anywhere;text-wrap:balance}
+.front.imp{background:#1b1820;color:var(--fg)}
+.front.imp .word{color:var(--bad)}
+.front.imp .tag{color:var(--dim)}
+.front .sub{font-size:.92rem;color:#6d6776;max-width:24ch;line-height:1.35}
+.front.imp .sub{color:var(--dim)}
+.front .sub b{color:inherit;font-weight:800}
+.front.imp .sub b{color:var(--fg)}
+.progress{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;max-width:280px}
+.progress i{width:22px;height:5px;border-radius:3px;background:var(--surface-2)}
+.progress i.done{background:var(--accent)}
+.progress i.now{background:var(--fg)}
+
+/* discussion */
+.clock{position:relative;width:210px;height:210px;margin:6px auto 0}
+.clock svg{width:100%;height:100%;transform:rotate(-90deg)}
+.clock .track{fill:none;stroke:var(--surface-2);stroke-width:10}
+.clock .bar{fill:none;stroke:var(--accent);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke .3s}
+.clock .bar.low{stroke:var(--bad)}
+.clock .t{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2px}
+.clock .num{font-family:var(--display);font-size:3.2rem;line-height:1;font-variant-numeric:tabular-nums}
+.clock .num.low{color:var(--bad)}
+.clock .cap{font-family:var(--mono);font-size:.65rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.ctrl{display:flex;gap:8px;justify-content:center}
+.ctrl button{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 16px;font-weight:700;font-size:.9rem}
+.order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;counter-reset:o}
+.order li{display:flex;align-items:center;gap:10px;padding:7px 4px;font-weight:700}
+.order li .n{font-family:var(--mono);font-size:.75rem;color:var(--dim);width:1.6em;text-align:right}
+.order li.first .badge{font-family:var(--mono);font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);padding:3px 7px;border-radius:6px;margin-left:auto}
+.how{margin:0;padding:0 0 0 1.1em;color:var(--dim);font-size:.9rem;display:flex;flex-direction:column;gap:5px}
+.how b{color:var(--fg)}
+
+/* vote */
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.vbtn{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);font-weight:700;text-align:left;min-width:0}
+.vbtn span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbtn[aria-pressed=true]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--surface))}
+.vbtn.skip{grid-column:1/-1;justify-content:center;color:var(--dim)}
+
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.tl li{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.tl .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl .c{font-family:var(--display);font-size:1.25rem;font-variant-numeric:tabular-nums}
+.tl .bar{grid-column:2/4;height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.tl .bar i{display:block;height:100%;background:var(--dim);border-radius:4px}
+.tl li.out .bar i{background:var(--accent)}.tl li.out .nm{color:var(--accent)}
+.tl .from{grid-column:2/4;font-size:.78rem;color:var(--dim)}
+.calls{list-style:none;margin:0;padding:0}
+.calls li{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.calls li:first-child{border-top:0}
+.calls .nm{flex:1;min-width:0;font-weight:700;display:flex;flex-direction:column}
+.calls .nm small{font-weight:600;font-size:.78rem;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calls .mk{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:7px;white-space:nowrap}
+.mk.ok{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.mk.no{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.mk.im{background:var(--surface-2);color:var(--fg)}
+/* result */
+.banner{border-radius:22px;padding:22px 18px;text-align:center;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.banner.win{background:var(--good);color:#06150d}
+.banner.lose{background:var(--bad);color:#1a0505}
+.banner.mid{background:var(--surface-2);color:var(--fg)}
+.banner .k{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.banner .h{font-family:var(--display);font-size:clamp(2rem,10vw,2.8rem);line-height:1}
+.banner .s{font-weight:600;max-width:30ch;margin:0 auto}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}
+.fact .v{font-family:var(--display);font-size:1.35rem;line-height:1.1;overflow-wrap:anywhere;margin-top:4px}
+.fact .v.imp{color:var(--bad)}
+.guess{display:flex;flex-direction:column;gap:12px;text-align:center}
+.guess .w{font-family:var(--display);font-size:2rem;line-height:1.1;overflow-wrap:anywhere}
+.board{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.board li{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--line)}
+.board li:first-child{border-top:0}
+.board .rk{font-family:var(--mono);font-size:.75rem;color:var(--dim);width:1.4em;text-align:right}
+.board .nm{flex:1;min-width:0;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board .d{font-family:var(--mono);font-size:.78rem;font-weight:700;color:var(--good);min-width:2.6ch;text-align:right}
+.board .pt{font-family:var(--display);font-size:1.15rem;min-width:2ch;text-align:right;font-variant-numeric:tabular-nums}
+.board li.lead .nm::after{content:"LEAD";font-family:var(--mono);font-size:.58rem;letter-spacing:.12em;margin-left:8px;padding:2px 6px;border-radius:5px;background:var(--accent);color:var(--on-accent);vertical-align:2px}
+.linkbtn{border:0;background:none;color:var(--dim);font-weight:700;font-size:.85rem;text-decoration:underline;text-underline-offset:3px;padding:6px}
+
+.screen{animation:enter .28s cubic-bezier(.2,.7,.2,1)}
+@keyframes enter{from{transform:translateY(10px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(.85)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.banner{animation:pop .4s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.screen,.banner{animation:none}.flip{transition:none}.clock .bar{transition:none}}
+</style>
+
+<div class="wrap" id="app"></div>
+<div class="dock" id="dock"><div class="in" id="dockIn"></div></div>
+
+<script>
+/* ======================= WORD BANKS ======================= */
+const MODES={
+  classic:{name:"Classic",glyph:"?",desc:"Pop culture, places, people and chaos",color:"#ff5a3c",cats:{
+    "Food & drink":[["Pizza","Delivery"],["Sushi","Chopsticks"],["Tacos","Tuesday"],["Lobster","Butter"],["Fondue","Dipping"],["Poutine","Quebec"],["Ramen","Broke"],["Donut","Cops"],["Hot sauce","Regret"],["Cotton candy","Fair"],["Birthday cake","Wish"],["Corn dog","Stick"],["Energy drink","All-nighter"],["Chicken wings","Game night"],["S'mores","Campfire"],["Caesar","Clamato"],["Kraft Dinner","Box"],["Charcuterie board","Fancy"],["Gas station sushi","Risky"],["Pumpkin spice latte","Fall"],["Ketchup chips","Red fingers"],["Buffet","Plates"],["Bubble tea","Straw"],["Popcorn","Movie night"],["Nachos","Sharing"],["Pancakes","Stack"],["Bacon","Sizzle"],["Burrito","Wrap"],["Lasagna","Oven"],["Spaghetti","Meatballs"],["Chocolate","Valentine's"],["Garlic","Breath"],["Onion","Tears"],["Avocado toast","Millennial"],["Hot dog","Ballpark"],["Cheeseburger","Pickle"],["Mac and cheese","Elbow"],["Peanut butter","Allergy"],["Gummy bears","Chewy"],["Pop Rocks","Fizz"],["Coffee","Morning"],["Beer","Cold one"],["Champagne","Celebration"],["Milkshake","Thick"],["Fried chicken","Bucket"],["Pho","Broth"],["Perogies","Baba"],["Bannock","Fry"],["Saskatoon berry pie","Purple"],["Jelly beans","Flavours"],["Cinnamon roll","Swirl"],["Fortune cookie","Prediction"],["Pineapple pizza","Debate"],["Waffles","Grid"],["Eggs Benedict","Brunch"],["Cheese curds","Squeaky"],["Marshmallow","Fluffy"],["Spam","Can"],["Sourdough","Starter"],["Slurpee","7-Eleven"]],
+    "Places":[["Airport","Security"],["IKEA","Maze"],["Costco","Samples"],["Casino","Lights"],["Haunted house","Scream"],["Water park","Wedgie"],["Dentist office","Drill"],["Prison","Orange"],["Cruise ship","Seasick"],["Drive-thru","Speaker"],["Hotel","Minibar"],["Escape room","Clues"],["Disneyland","Lines"],["Elevator","Awkward"],["Funeral home","Flowers"],["Tattoo shop","Needle"],["DMV","Number"],["Space station","Float"],["Desert island","Coconuts"],["Submarine","Pressure"],["Waiting room","Magazines"],["Chuck E. Cheese","Tickets"],["Rooftop bar","View"],["Grandma's house","Candy dish"],["Locker room","Smell"],["Hospital","Gown"],["Library","Shush"],["Church","Pews"],["Zoo","Feeding time"],["Gym","Mirrors"],["Beach","Sunburn"],["Ski hill","Chairlift"],["Movie theatre","Sticky floor"],["Bowling alley","Shoes"],["Laundromat","Quarters"],["Car wash","Brushes"],["Gas station","Snacks"],["Mall","Food court"],["Farm","Rooster"],["Playground","Slide"],["Hockey rink","Zamboni"],["Courtroom","Judge"],["Nightclub","Bouncer"],["Spa","Robe"],["Campground","Bugs"],["Train station","Platform"],["Volcano","Lava"],["North Pole","Elves"],["Las Vegas","Strip"],["Paris","Tower"],["Mars","Red"],["School bus","Back seat"],["Principal's office","Trouble"],["Fire station","Pole"],["Barbershop","Gossip"],["Pharmacy","Prescription"],["Thrift store","Vintage"],["Treehouse","Ladder"],["Castle","Moat"],["Graveyard","Midnight"],["Ice fishing shack","Hole"]],
+    "Animals":[["Moose","Highway"],["Penguin","Tuxedo"],["Shark","Week"],["Raccoon","Trash"],["Skunk","Porch"],["Sloth","Slow"],["Flamingo","One leg"],["Octopus","Arms"],["Llama","Spit"],["Pigeon","Statue"],["Bat","Upside down"],["Mosquito","Itch"],["Goose","Attack"],["Peacock","Show-off"],["Hamster","Wheel"],["Platypus","Weird"],["Chameleon","Blend"],["Crab","Sideways"],["Gorilla","Chest"],["Narwhal","Horn"],["Cockroach","Survivor"],["Pug","Snoring"],["Gopher","Prairie"],["Owl","Wise"],["Seagull","Fries"],["Elephant","Memory"],["Giraffe","Neck"],["Kangaroo","Boxing"],["Panda","Bamboo"],["Lion","Mane"],["Tiger","Stripes"],["Zebra","Crossing"],["Cow","Tipping"],["Pig","Mud"],["Chicken","Road"],["Horse","Gallop"],["Donkey","Stubborn"],["Goat","Yoga"],["Bear","Hibernate"],["Wolf","Howl"],["Fox","Sly"],["Beaver","Teeth"],["Squirrel","Nuts"],["Snake","Slither"],["Frog","Prince"],["Turtle","Shell"],["Dolphin","Smart"],["Whale","Huge"],["Jellyfish","Sting"],["Spider","Web"],["Bee","Hive"],["Butterfly","Cocoon"],["Parrot","Repeat"],["Cat","Nine lives"],["Golden retriever","Good boy"],["Chihuahua","Purse"],["Unicorn","Magic"],["Dragon","Fire"],["T-rex","Tiny arms"],["Rat","Sewer"],["Koala","Sleepy"],["Bison","Herd"],["Hippo","Mouth"]],
+    "Movies & TV":[["Titanic","Door"],["Shrek","Swamp"],["Jurassic Park","Theme park"],["Harry Potter","Scar"],["Star Wars","Father"],["Home Alone","Burglars"],["The Office","Prank"],["Friends","Couch"],["Squid Game","Debt"],["SpongeBob","Pineapple"],["The Simpsons","Yellow"],["Frozen","Sisters"],["Toy Story","Bedroom"],["Breaking Bad","Teacher"],["Barbie","Plastic"],["Stranger Things","Upside"],["Finding Nemo","Dad"],["The Lion King","Uncle"],["Top Gun","Sunglasses"],["Rocky","Stairs"],["Game of Thrones","Wedding"],["Mean Girls","Wednesday"],["Fast & Furious","Family"],["The Bachelor","Rose"],["Love Island","Villa"],["The Matrix","Pill"],["Spider-Man","Neighbour"],["Ghostbusters","Slime"],["Jaws","Boat"],["Wednesday","Dance"],["Avengers","Snap"],["Batman","Butler"],["Superman","Glasses"],["Pirates of the Caribbean","Rum"],["Lord of the Rings","Jewelry"],["The Grinch","Heart"],["Elf","Syrup"],["Mrs. Doubtfire","Disguise"],["Minions","Banana"],["Cars","Race"],["Shark Tank","Investors"],["Survivor","Island"],["Family Guy","Chicken fight"],["South Park","Mountain"],["Peppa Pig","Muddy"],["Bluey","Dog"],["Paw Patrol","Pups"],["Scooby-Doo","Mask"],["Grey's Anatomy","Doctors"],["The Walking Dead","Zombies"],["Twilight","Vampire"],["The Hunger Games","Volunteer"],["Kung Fu Panda","Noodles"],["Mamma Mia","Greek island"],["Grease","Leather"],["Back to the Future","Clock"],["E.T.","Phone"],["The Godfather","Offer"],["Inside Out","Emotions"],["Up","Balloons"],["Deadpool","Mouth"],["Trailer Park Boys","Liquor"],["Letterkenny","Hard no"],["Gilmore Girls","Small town"]],
+    "Famous people":[["Taylor Swift","Breakups"],["Elon Musk","Rockets"],["Gordon Ramsay","Yelling"],["Wayne Gretzky","99"],["The Rock","Eyebrow"],["Santa Claus","Chimney"],["Albert Einstein","Hair"],["Michael Jackson","Glove"],["Kim Kardashian","Selfie"],["MrBeast","Giveaway"],["Drake","Toronto"],["Snoop Dogg","Chill"],["Bob Ross","Trees"],["Steve Jobs","Turtleneck"],["Napoleon","Short"],["Cleopatra","Egypt"],["Elvis","Hips"],["Tom Cruise","Stunts"],["Celine Dion","Heart"],["Justin Bieber","Hair flip"],["Dolly Parton","Wig"],["Shakespeare","Tights"],["Ryan Reynolds","Sarcasm"],["Oprah","Car"],["Queen Elizabeth","Corgis"],["Donald Trump","Tan"],["Barack Obama","Speech"],["Kanye West","Rant"],["Beyoncé","Queen"],["Rihanna","Umbrella"],["Lady Gaga","Meat"],["Ed Sheeran","Ginger"],["Billie Eilish","Whisper"],["Bad Bunny","Spanish"],["Cristiano Ronaldo","Siuu"],["Lionel Messi","Argentina"],["LeBron James","King"],["Michael Jordan","Shoes"],["Tiger Woods","Club"],["Connor McDavid","Speed"],["Sidney Crosby","Captain"],["Leonardo DiCaprio","Oscar"],["Johnny Depp","Pirate"],["Keanu Reeves","Nice"],["Jim Carrey","Faces"],["Adam Sandler","Shorts"],["Will Smith","Slap"],["Abraham Lincoln","Hat"],["The Pope","Balcony"],["Mark Zuckerberg","Robot"],["Jeff Bezos","Bald"],["Martha Stewart","Crafts"],["Shania Twain","Impress"],["Pitbull","Party"],["Joe Rogan","Podcast"],["Guy Fieri","Frosted"],["Arnold Schwarzenegger","Muscles"],["Mr. Bean","Teddy"],["Sabrina Carpenter","Short"],["Travis Kelce","Football"]],
+    "Characters":[["Mickey Mouse","Ears"],["Sherlock Holmes","Pipe"],["James Bond","Martini"],["Darth Vader","Breathing"],["Yoda","Backwards"],["Pikachu","Electric"],["Mario","Mustache"],["Homer Simpson","Donuts"],["Hello Kitty","Bow"],["Winnie the Pooh","Honey"],["Dracula","Fangs"],["Frankenstein","Bolts"],["Tinker Bell","Pixie"],["Peter Pan","Grow up"],["Cinderella","Slipper"],["Snow White","Apple"],["Ariel","Voice"],["Buzz Lightyear","Infinity"],["Woody","Cowboy"],["Garfield","Mondays"],["Iron Man","Suit"],["Hulk","Angry"],["Thor","Hammer"],["Captain America","Shield"],["Wonder Woman","Lasso"],["The Joker","Smile"],["Easter Bunny","Eggs"],["Tooth Fairy","Pillow"],["Grim Reaper","Scythe"],["Cupid","Arrow"],["Robin Hood","Steal"],["Pinocchio","Nose"],["Rapunzel","Tower"],["Bugs Bunny","Carrot"],["Patrick Star","Rock"],["Mr. Krabs","Money"],["Squidward","Clarinet"],["Kermit the Frog","Tea"],["Miss Piggy","Diva"],["Big Bird","Tall"],["Cookie Monster","Blue"],["Elmo","Tickle"],["Barney","Purple"],["Dora","Map"],["Jack Sparrow","Compass"],["Gollum","Precious"],["Gandalf","Staff"],["Voldemort","Name"],["Wolverine","Claws"],["Chucky","Doll"],["Freddy Krueger","Dreams"],["Michael Myers","Mask"],["Godzilla","Tokyo"],["King Kong","Building"],["Shaggy","Zoinks"],["Ronald McDonald","Clown"],["Captain Hook","Crocodile"],["Ghostface","Calls"]],
+    "Video games":[["Minecraft","Blocks"],["Fortnite","Battle bus"],["Mario Kart","Banana"],["Pac-Man","Ghosts"],["Tetris","Lines"],["Call of Duty","Killstreak"],["GTA","Stars"],["Pokémon","Catch"],["Zelda","Sword"],["Sonic","Rings"],["Angry Birds","Slingshot"],["Candy Crush","Levels"],["Wii Sports","Wrist strap"],["Animal Crossing","Island"],["The Sims","Pool ladder"],["Flappy Bird","Pipes"],["Subway Surfers","Train"],["Fruit Ninja","Slice"],["Rocket League","Boost"],["Halo","Spartan"],["Street Fighter","Combo"],["Mortal Kombat","Fatality"],["Guitar Hero","Notes"],["Just Dance","Moves"],["FIFA","Pitch"],["Madden","Curse"],["Clash of Clans","Village"],["Geometry Dash","Rage"],["Fall Guys","Bean"],["Donkey Kong","Barrels"],["Space Invaders","Aliens"],["Frogger","Traffic"],["Skyrim","Arrow to the knee"],["Red Dead Redemption","Outlaw"],["The Last of Us","Fungus"],["Five Nights at Freddy's","Animatronic"],["Super Smash Bros","Final Destination"],["Wordle","Five letters"],["Solitaire","Cards"],["Minesweeper","Flags"],["Portal","Cake"],["Stardew Valley","Farming"],["Plants vs. Zombies","Lawn"],["Valorant","Agents"],["League of Legends","Toxic"],["Among Us","Vent"],["Roblox","Oof"],["Elden Ring","Dying"]],
+    "Music":[["Bohemian Rhapsody","Mama"],["Macarena","Wedding"],["YMCA","Letters"],["Baby Shark","Doo doo"],["Despacito","Slowly"],["Gangnam Style","Horse"],["Never Gonna Give You Up","Prank"],["Old Town Road","Yeehaw"],["Thriller","Dance"],["Wonderwall","Guitar"],["Sweet Caroline","Ba ba ba"],["Mr. Brightside","Jealousy"],["All I Want for Christmas","Defrost"],["Let It Go","Ice"],["Africa","Rains"],["Bad Guy","Duh"],["Shape of You","Body"],["Anti-Hero","Problem"],["Blinding Lights","Synth"],["Livin' on a Prayer","Halfway"],["Don't Stop Believin'","Midnight train"],["Smells Like Teen Spirit","Grunge"],["Highway to Hell","Devil"],["Party in the USA","Nervous"],["Call Me Maybe","Crazy"],["Barbie Girl","Dolls"],["Cotton Eye Joe","Square dance"],["Cha Cha Slide","Criss cross"],["Uptown Funk","Don't believe me"],["Single Ladies","Ring"],["Rolling in the Deep","Heartbreak"],["Billie Jean","Moonwalk"],["Hallelujah","Cover"],["O Canada","Anthem"],["Jingle Bells","Sleigh"],["Twinkle Twinkle Little Star","Lullaby"],["Achy Breaky Heart","Mullet"],["Ice Ice Baby","Vanilla"],["Country music","Pickup truck"],["Heavy metal","Mosh pit"],["Opera","High notes"],["Rap battle","Diss"],["Boy band","Choreography"],["Mariachi","Trumpet"]],
+    "Brands":[["McDonald's","Happy Meal"],["Tim Hortons","Double double"],["Apple","Expensive"],["Netflix","Binge"],["Amazon","Doorstep"],["Tesla","Charging"],["Lego","Barefoot"],["Nike","Athletes"],["Coca-Cola","Polar bears"],["Walmart","Greeter"],["Starbucks","Misspelled"],["Red Bull","Wings"],["Spotify","Wrapped"],["Uber","Rating"],["Crocs","Holes"],["Disney","Castle"],["Dollarama","Cheap"],["Canadian Tire","Money"],["TikTok","Scroll"],["Snapchat","Streak"],["Taco Bell","Late night"],["Monopoly","Jail"],["Play-Doh","Smell"],["Nintendo","Plumber"],["Gatorade","Sideline"],["Google","Search"],["YouTube","Subscribe"],["Instagram","Filter"],["Facebook","Grandparents"],["Pepsi","Challenge"],["KFC","Colonel"],["Subway","Footlong"],["Pizza Hut","Stuffed crust"],["Domino's","30 minutes"],["Lululemon","Leggings"],["Sephora","Makeup"],["Victoria's Secret","Angels"],["Hot Wheels","Track"],["Nerf","Darts"],["Xbox","Controller"],["PlayStation","Console"],["AirPods","Lost"],["Coors Light","Mountains"],["Doritos","Dust"],["Cheetos","Orange fingers"],["Oreo","Dunk"],["Skittles","Rainbow"],["Nutella","Spread"],["Air Canada","Delays"],["Canada Post","Strike"],["Home Depot","Apron"],["Yamaha","Pianos"],["John Deere","Green"],["Ski-Doo","Snow"],["Harley-Davidson","Leather vest"]],
+    "Sports & games":[["Hockey","Fight"],["Curling","Sweeping"],["Golf","Caddy"],["Bowling","Gutter"],["Poker","Bluff"],["Chess","Pieces"],["Sumo","Heavy"],["Paintball","Bruise"],["Skydiving","Parachute"],["Rodeo","Bull"],["Pro wrestling","Spandex"],["Bungee jumping","Cord"],["Karate","Belt"],["Yoga","Mat"],["Fishing","Patience"],["Dodgeball","Gym class"],["Tug of war","Rope"],["Figure skating","Spins"],["Surfing","Waves"],["Mini golf","Windmill"],["Marathon","Blisters"],["Trampoline","Bounce"],["Jenga","Tower"],["Arm wrestling","Table"],["Hide and seek","Counting"],["Basketball","Dunk"],["Football","Tailgate"],["Soccer","Flop"],["Baseball","Peanuts"],["Tennis","Grunting"],["Ping pong","Paddle"],["Badminton","Birdie"],["Volleyball","Spike"],["Boxing","Gloves"],["UFC","Cage"],["Snowboarding","Halfpipe"],["Skiing","Moguls"],["Skateboarding","Kickflip"],["Swimming","Goggles"],["Darts","Pub"],["Pool","Cue"],["Air hockey","Arcade"],["Uno","Reverse"],["Twister","Spinner"],["Charades","Acting"],["Bingo","Dabber"],["Scrabble","Tiles"],["Laser tag","Vests"],["Go-karts","Track"],["Horse racing","Jockey"],["Olympics","Medals"],["Super Bowl","Halftime"],["Stanley Cup","Playoff beard"],["Cornhole","Bags"],["Rock paper scissors","Shoot"],["Musical chairs","Elimination"],["Hot potato","Pass"]],
+    "Situations":[["First day of school","Nervous"],["Job interview","Handshake"],["Wedding speech","Toast"],["Road trip","Pee break"],["Power outage","Candles"],["Fire drill","Alarm"],["Surprise party","Hiding"],["Family reunion","Cousins"],["Jury duty","Court"],["Group project","Lazy"],["Traffic jam","Honking"],["Lost luggage","Carousel"],["Speeding ticket","Lights"],["Black Friday","Deals"],["Flat tire","Spare"],["Thanksgiving dinner","Arguments"],["Moving day","Truck"],["Kids' birthday party","Chaos"],["Christmas morning","Wrapping paper"],["Camping trip","Mosquitoes"],["Food poisoning","Bathroom"],["Locked out","Spare key"],["Garage sale","Haggling"],["Snow day","Cancelled"],["Meeting the parents","Dinner"],["Parent-teacher interview","Report card"],["Sleepover","Pillow fight"],["Prom","Corsage"],["Waking up late","Panic"],["Stuck in the snow","Shovel"],["Car breakdown","Tow truck"],["Lost wallet","Retrace"],["Group chat drama","Screenshots"],["Zoom call","Mute"],["Trick-or-treating","Candy"],["New Year's countdown","Midnight"],["Spring break","Beach"],["First kiss","Nervous"],["Stubbing your toe","Furniture"],["Brain freeze","Slushie"],["Hiccups","Scare"],["Slipping on ice","Sidewalk"],["Spilling coffee","Shirt"],["Texting the wrong person","Oops"],["Forgetting someone's name","Embarrassing"],["First date","Restaurant"],["Babysitting","Bedtime"],["Raking leaves","Pile"],["Assembling furniture","Instructions"],["Wisdom teeth","Chipmunk"],["Getting braces","Smile"],["Phone at 1%","Charger"]],
+    "Objects":[["Toaster","Burnt"],["Toilet","Flush"],["Umbrella","Inside out"],["Toothbrush","Bristles"],["Mirror","Reflection"],["TV remote","Couch cushions"],["Duct tape","Fix"],["Tinfoil hat","Conspiracy"],["Rubber duck","Bath"],["Fidget spinner","Trend"],["Sunglasses","Shade"],["Wedding ring","Finger"],["Backpack","Straps"],["Shopping cart","Wobbly wheel"],["Selfie stick","Tourist"],["Vacuum","Dust"],["Microwave","Beep"],["Lawnmower","Grass"],["Snow shovel","Driveway"],["Hair dryer","Hot air"],["Alarm clock","Snooze"],["Pillow","Drool"],["Candle","Wax"],["Lava lamp","Groovy"],["Disco ball","Sparkle"],["Garden gnome","Beard"],["Whoopee cushion","Fart"],["Bubble wrap","Pop"],["Magic 8 Ball","Answer"],["Rubik's Cube","Twist"],["Yo-yo","String"],["Slinky","Spring"],["Kite","Wind"],["Balloon","Helium"],["Piñata","Candy"],["Hammock","Swing"],["Fridge","Magnets"],["Bathtub","Soak"],["Plunger","Clog"],["Fly swatter","Buzz"],["Flashlight","Batteries"],["Hot glue gun","Burns"],["Zipper","Fly"],["Calculator","Math"],["Stapler","Office"],["Ladder","Climb"],["Wheelbarrow","Dirt"],["Block heater","Plug"],["Snow globe","Shake"],["Crystal ball","Future"]],
+    "Jobs":[["Firefighter","Hose"],["Pilot","Cockpit"],["Chef","Knives"],["Plumber","Pipes"],["Teacher","Apple"],["Lifeguard","Whistle"],["Mechanic","Oil change"],["Barber","Clippers"],["Astronaut","Helmet"],["Electrician","Shock"],["Referee","Penalty"],["Mail carrier","Dogs"],["Magician","Rabbit"],["Lawyer","Objection"],["Trucker","CB radio"],["Nurse","Scrubs"],["Farmer","Tractor"],["Clown","Circus"],["Mime","Invisible box"],["Influencer","Followers"],["Garbage collector","Early"],["Janitor","Mop"],["Bartender","Tips"],["Waiter","Tray"],["Hairdresser","Foils"],["Police officer","Badge"],["Surgeon","Scalpel"],["Veterinarian","Pets"],["Zookeeper","Poop"],["Dog walker","Leash"],["Personal trainer","Reps"],["DJ","Turntables"],["Wedding planner","Stress"],["Weather forecaster","Wrong"],["Real estate agent","Open house"],["Car salesman","Deal"],["Telemarketer","Dinnertime"],["Construction worker","Hard hat"],["Lumberjack","Flannel"],["Ski instructor","French fries"],["Accountant","Spreadsheets"],["Pharmacist","Pills"],["Flight attendant","Seatbelt"],["Security guard","Flashlight"],["Comedian","Mic"],["Dentist","Floss"],["Paramedic","Siren"],["Hockey goalie","Pads"]],
+    "Canada":[["Maple syrup","Pancakes"],["Toque","Head"],["Loonie","Coin"],["Mountie","Red"],["Niagara Falls","Barrel"],["CN Tower","Edge walk"],["Saskatchewan Roughriders","Green"],["Polar bear","Churchill"],["Northern lights","Sky"],["Bagged milk","Ontario"],["Butter tart","Flaky"],["Nanaimo bar","Layers"],["Beaver Tail","Pastry"],["Two-four","Case"],["Hockey Night in Canada","Saturday"],["Don Cherry","Suits"],["Grain elevator","Tall"],["Potash","Mine"],["Saskatoon","Bridges"],["Regina","Capital"],["Banff","Lake Louise"],["Toronto Maple Leafs","Choke"],["Edmonton Oilers","Orange"],["Winnipeg","Cold"],["Montreal","Bagels"],["Vancouver","Rain"],["Quebec","French"],["Newfoundland","Accent"],["Canada Goose","Jacket"],["Grey Cup","CFL"],["Sorry","Polite"],["Eh","End of sentence"],["Toboggan","Hill"],["Backyard rink","Hose"],["Ice road","Truckers"],["Potholes","Spring"],["Construction season","Cones"],["Winter tires","November"],["Remembrance Day","Poppy"],["Canada Day","Fireworks"],["May long weekend","Lake"],["Mukluks","Boots"],["Lake cabin","Dock"],["Bunnyhug","Hoodie"],["Vi-Co","Chocolate milk"],["Smarties","Colours"],["Coffee Crisp","Wafer"],["Hawkins Cheezies","Crunchy"],["All Dressed chips","Everything"],["Combine","Harvest"],["Minus forty","Freezing"]]
+  }},
+  adult:{name:"After Dark",glyph:"18+",desc:"Drinks, hookups and bad decisions",color:"#e8417f",age:"18+",cats:{
+    "Party":[["Beer pong","Table"],["Flip cup","Race"],["Tequila","Regret"],["Jägerbomb","Energy"],["Keg stand","Upside down"],["Strip poker","Cards"],["Body shots","Lime"],["Hangover","Sunglasses"],["Bachelor party","Best man"],["Bachelorette party","Tiara"],["Karaoke","Off-key"],["Drunk dial","Phone"],["Afterparty","Late"],["Last call","Lights"],["Spin the bottle","Circle"],["Never have I ever","Fingers"],["Truth or dare","Confession"],["Frat party","College"],["Boxed wine","Bag"],["Breathalyzer","Blow"],["Bar fight","Stools"],["Edibles","Gummies"],["Puking","Toilet"],["Vegas","Secrets"],["Hot tub","Jets"],["Kings Cup","Gross"],["Beer bong","Funnel"],["Shotgunning a beer","Key"],["Drunk crying","Feelings"],["Pregame","Cheap"],["Irish goodbye","Disappear"],["Bottle service","Sparklers"],["Fake ID","Bouncer"],["Mimosas","Brunch"],["Margarita","Salt rim"],["Fireball","Cinnamon"],["White Claw","Seltzer"],["Moonshine","Still"],["Absinthe","Green fairy"],["Bush party","Bonfire"],["Booze cruise","Deck"],["Puke and rally","Second wind"],["Wine tasting","Spit"],["Beer gut","Belly"],["Day drinking","Patio"],["Drunk munchies","Greasy"],["Designated driver","Keys"],["Jello shots","Wobble"],["Pub crawl","Stops"],["Sloppy kiss","Bar"]],
+    "Hookups":[["Tinder","App"],["Booty call","2 a.m."],["Walk of shame","Heels"],["Situationship","Labels"],["Friends with benefits","No strings"],["Hickey","Turtleneck"],["Handcuffs","Fuzzy"],["Lingerie","Gift"],["Sexting","Selfie"],["Fifty Shades","Book"],["Condom","Wallet"],["Thong","Tan lines"],["Skinny dipping","Moonlight"],["Make-out spot","Car"],["Roleplay","Costume"],["Dirty talk","Whisper"],["Ghosting","Read receipts"],["Rebound","Breakup"],["Ex","Blocked"],["Cougar","Younger"],["Sugar daddy","Allowance"],["OnlyFans","Subscribe"],["Massage oil","Slippery"],["Strip club","Singles"],["Lap dance","Song"],["Mile high club","Turbulence"],["Morning after","Breakfast"],["Netflix and chill","Movie"],["Nudes","Leaked"],["Thirst trap","Gym selfie"],["Whipped cream","Can"],["Kama Sutra","Positions"],["Vibrator","Nightstand"],["Edible underwear","Candy"],["Hinge","Prompts"],["Catfish","Fake"],["Love bombing","Flowers"],["Red flag","Warning"],["Crush","Butterflies"],["Sexy nurse costume","Halloween"],["Wingman","Help"],["Pickup line","Cheesy"],["Body count","Number"],["Throuple","Three"],["Swingers","Pineapple"],["Open relationship","Rules"],["Hall pass","Celebrity"],["Quickie","Fast"],["Blindfold","Silk"],["Safe word","Stop"],["Spanking","Naughty"],["Hotel room","Do not disturb"]],
+    "Adulting":[["Divorce","Half"],["Prenup","Rich"],["Midlife crisis","Convertible"],["Mother-in-law","Opinions"],["Couples therapy","Feelings"],["Vasectomy","Ice pack"],["Pregnancy test","Waiting"],["Brazilian wax","Ouch"],["Botox","Frozen"],["Colonoscopy","Camera"],["Taxes","April"],["Mortgage","30 years"],["Performance review","Boss"],["Dad bod","Beer"],["Wine mom","Book club"],["HR meeting","Complaint"],["Ozempic","Shots"],["Back pain","Slept wrong"],["Reading glasses","Menu"],["Minivan","Sliding door"],["Receding hairline","Mirror"],["Snoring","Earplugs"],["Lawn obsession","Neighbour"],["Daycare pickup","Late fee"],["Cheating","Phone"],["Credit score","Debt"],["Student loans","Forever"],["Rent","First of the month"],["Landlord","Repairs"],["Roommate","Dishes"],["Diaper blowout","Car seat"],["Potty training","Stickers"],["Retirement","Golf"],["Life insurance","Policy"],["Prostate exam","Finger"],["Hot flashes","Fan"],["Viagra","Blue"],["Hair plugs","Scalp"],["Spanx","Tight"],["Gray hair","Dye"],["Turning 40","Hill"],["Comb-over","Wind"],["Office party","Photocopier"],["Monday morning","Coffee"],["Fake sick day","Cough"],["Layoffs","Email"],["Gender reveal","Smoke"],["Baby name fight","List"]],
+    "Embarrassing":[["Wardrobe malfunction","Slip"],["Fly down","Zipper"],["Toilet paper on shoe","Trail"],["Food in teeth","Spinach"],["Butt dial","Pocket"],["Reply all","Whole office"],["Fart in yoga class","Downward dog"],["Bad breath","Mint"],["Pit stains","Sweat"],["Waving back at a stranger","Wrong person"],["Tripping in public","Pretend to jog"],["Voice crack","Puberty"],["Parents walking in","Lock"],["Search history","Incognito"],["Mom's Facebook comments","Tagged"],["Sleep talking","Mumbling"],["Snot bubble","Sneeze"],["Camel toe","Leggings"],["Muffin top","Jeans"],["Plumber's crack","Bending"],["Nip slip","Live TV"],["Crying at a movie","Tissues"],["Calling the teacher mom","Classroom"],["Laughing at a funeral","Inappropriate"],["Friend zone","Rejected"],["Smelly feet","Socks"],["Left on read","Seen"],["Kissing with braces","Stuck"],["Saying the wrong name","Ex"],["Liking an old photo","Stalking"],["Clogging the toilet","Host's house"],["Singing out loud with earbuds","Bus"],["Pushing a pull door","Sign"],["Getting caught picking your nose","Car"],["Ripping your pants","Squat"],["Stomach growling","Quiet room"],["Spray tan gone wrong","Orange"]],
+    "Vices":[["Gambling","Slots"],["Vaping","Clouds"],["Smoke break","Outside"],["Online shopping","Cart"],["Doomscrolling","Thumb"],["Reality TV","Drama"],["Gossip","Tea"],["Stalking your ex","Instagram"],["Fast food","Drive-thru"],["Eating in bed","Crumbs"],["Afternoon nap","Couch"],["Sleeping in","Snooze"],["Weed","Munchies"],["Sports betting","Parlay"],["Lottery","Ticket"],["Procrastination","Tomorrow"],["White lie","Fingers crossed"],["Cheat day","Diet"],["Midnight snack","Kitchen light"],["Romance novels","Shirtless"],["Retail therapy","Bags"],["Skipping the gym","Excuse"],["Takeout again","App"],["Binge watching","One more episode"],["Energy drink habit","Cans"],["Impulse tattoo","Regret"],["Texting your ex","Weak"],["Hitting snooze five times","Late"],["Eating the leftovers","Roommate"],["Pretending to work","Busy"]]
+  }},
+  brainrot:{name:"Brain Rot",glyph:"67",desc:"Skibidi-tier slang and memes",color:"#b6f23a",cats:{
+    "Slang":[["Rizz","Smooth"],["Gyatt","Behind"],["Sigma","Grindset"],["Fanum tax","Bite"],["Mewing","Tongue"],["Aura","Vibes"],["Delulu","Dreaming"],["Glazing","Fan"],["Cooked","Doomed"],["Mogging","Taller"],["Looksmaxxing","Glow up"],["The ick","Cringe"],["Touch grass","Offline"],["Unc","Old"],["Caught in 4K","Proof"],["NPC","Robotic"],["Yapping","Talk"],["Skill issue","Noob"],["Ratio","Replies"],["Main character","Spotlight"],["Pick me","Attention"],["Ohio","Cursed"],["No cap","Truth"],["Opps","Enemy"],["Chopped","Rough"],["Crashout","Meltdown"],["Lock in","Focus"],["Big back","Hungry"],["Clock it","Notice"],["Ate","Nailed"],["Bet","Okay"],["Slay","Serve"],["Mid","Average"],["Sus","Shady"],["Bussin","Tasty"],["Sheesh","Long"],["Goated","Best"],["Hits different","Special"],["It's giving","Vibe"],["Rent free","Head"],["Simp","Desperate"],["Stan","Obsessed"],["Based","Real"],["Alpha","Wolf"],["Fr fr","Seriously"],["On God","Swear"],["Pookie","Cute"],["Zesty","Spicy"],["Bed rot","Lazy"],["Girl dinner","Plate"],["Boy math","Logic"],["Mother","Iconic"],["Era","Phase"],["Bruh","Disappointed"],["Aura farming","Pose"],["Rage bait","Comments"],["Highkey","Obviously"],["Unalive","Censored"],["Canthal tilt","Eyes"],["Chat is this real","Stream"]],
+    "Memes":[["Skibidi Toilet","Head"],["Six seven","Hands"],["Tung Tung Tung Sahur","Bat"],["Tralalero Tralala","Sneakers"],["Ballerina Cappuccina","Tutu"],["Bombardiro Crocodilo","Bomber"],["Chimpanzini Bananini","Fruit"],["Lirili Larila","Cactus"],["Brr Brr Patapim","Tree"],["Trippi Troppi","Shrimp"],["Cappuccino Assassino","Katana"],["Udin Din Din Dun","Singing"],["Boneca Ambalabu","Frog tire"],["La Vaca Saturno Saturnita","Planet"],["Labubu","Keychain"],["Grimace Shake","Purple"],["Chill Guy","Hoodie"],["Chicken jockey","Popcorn"],["Low taper fade","Haircut"],["John Pork","Call"],["Quandale Dingle","Goofy"],["Dubai chocolate","Pistachio"],["Prime","Bottle"],["Stanley cup","Tumbler"],["Smurf cat","Mushroom"],["Phonk","Car edits"],["Rizz party","Dance"],["Sigma boy","Song"],["Doge","Shiba"],["Nyan Cat","Pop-Tart"],["Trollface","Grin"],["Harambe","Zoo"],["Big Chungus","Fat"],["Moo Deng","Baby"],["Pedro Pedro","Spinning"],["Hawk Tuah","Podcast"],["Very demure","Mindful"],["Sad hamster","Violin"],["Gigachad","Jaw"],["Pepe","Frog"],["Dancing pallbearers","Coffin"],["Distracted boyfriend","Girlfriend"],["Woman yelling at cat","Salad"],["This is fine","Fire"],["Stonks","Graph"],["Hide the Pain Harold","Stock photo"],["Cheems","Bonk"],["Bing chilling","Ice cream"],["Mr. Incredible uncanny","Phases"],["Glizzy","Hot dog"],["Rickroll","Link"],["Strawberry Elephant","Pink"],["Shrek is love","Swamp"]],
+    "Creators":[["MrBeast","Giveaway"],["IShowSpeed","Bark"],["Kai Cenat","Stream"],["Duke Dennis","Gym"],["Fanum","Food"],["Adin Ross","Kick"],["xQc","Fast talking"],["Ninja","Blue hair"],["Pokimane","Twitch"],["Logan Paul","WWE"],["Jake Paul","Fights"],["KSI","Sidemen"],["Dream","Faceless"],["PewDiePie","Swede"],["Markiplier","Horror games"],["Jynxzi","Screaming"],["CaseOh","Snacks"],["Baby Gronk","Rizz"],["Livvy Dunne","Gymnast"],["Hasbulla","Small"],["Khaby Lame","Shrug"],["Charli D'Amelio","Dancing"],["Tyler1","Reformed"],["Emma Chamberlain","Coffee"],["Kylie Jenner","Lips"],["Mark Rober","Glitter bomb"],["Dude Perfect","Trick shots"],["Unspeakable","Kids"],["Ludwig","Subathon"],["Druski","Skits"],["Alix Earle","Get ready"],["Bobbi Althoff","Awkward"],["Sketch","Football"]],
+    "Internet":[["Wi-Fi password","Guest"],["Captcha","Robot"],["Pop-up ad","Close"],["Group chat","Muted"],["Voice memo","Long"],["Typing bubble","Waiting"],["Screenshot","Evidence"],["Unboxing","Package"],["Mukbang","Eating"],["ASMR","Whisper"],["Get ready with me","Routine"],["Livestream","Donations"],["Prank video","Camera"],["Algorithm","For You page"],["Going viral","Shares"],["Cancelled","Backlash"],["Apology video","Crying"],["Clickbait","Thumbnail"],["Reaction video","Face"],["Comment section","Arguments"],["Duolingo owl","Threats"],["Discord mod","Power"],["Wikipedia","Rabbit hole"],["Spam email","Prince"],["Phishing","Link"],["Dark web","Hidden"],["Eggplant emoji","Suggestive"],["Hashtag","Pound"],["Shadowban","Invisible"],["Bot account","Automated"],["Lurker","Silent"],["Troll","Bridge"],["Hacker","Hoodie"],["NFT","Monkey"],["Crypto","Wallet"],["ChatGPT","AI"],["AI slop","Weird hands"],["Deepfake","Face swap"],["Buffering","Loading"],["Blue screen","Crash"],["Low battery","Twenty percent"],["Airplane mode","Flight"],["Spotify Wrapped","December"],["BeReal","Notification"],["Finsta","Secret"]]
+  }},
+  names:{name:"Name Drop",glyph:"@",desc:"The secret word is one of you",color:"#ffc53d",cats:null}
+};
+
+/* ======================= STATE ======================= */
+const AV=["#ff8a65","#ffd54f","#81c784","#4fc3f7","#ba68c8","#f06292","#aed581","#ffb74d","#4dd0e1","#9575cd","#e57373","#dce775","#64b5f6","#f48fb1","#a1887f","#90a4ae"];
+const DEF={players:["Player 1","Player 2","Player 3","Player 4"],mode:"classic",cats:{},imps:1,hint:"hint",minutes:3,sound:true,scores:{},used:{},round:0};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const v=JSON.parse(localStorage.getItem("imposter-v2")||"null");if(v&&Array.isArray(v.players))S=Object.assign(S,v)}catch(e){}
+if(S.bank!==4){S.cats={};S.used={};S.bank=4}
+for(const m in MODES)if(MODES[m].cats){const all=Object.keys(MODES[m].cats);S.cats[m]=Array.isArray(S.cats[m])?S.cats[m].filter(c=>all.includes(c)):all;if(!S.cats[m].length)S.cats[m]=all}
+function save(){try{localStorage.setItem("imposter-v2",JSON.stringify(S))}catch(e){}}
+
+let G=null,tick=null,actx=null;
+const app=document.getElementById("app"),dock=document.getElementById("dockIn");
+const $=s=>app.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const av=(name,i)=>`<span class="av" style="background:${AV[i%AV.length]}">${esc((name.trim()[0]||"?").toUpperCase())}</span>`;
+const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+
+/* sound + haptics */
+function tone(freqs,dur=.09,type="triangle",vol=.12){
+  if(!S.sound)return;
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
+    freqs.forEach((f,k)=>{const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;
+      g.gain.setValueAtTime(0,t0+k*dur);g.gain.linearRampToValueAtTime(vol,t0+k*dur+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+k*dur+dur*1.6);
+      o.connect(g).connect(actx.destination);o.start(t0+k*dur);o.stop(t0+k*dur+dur*1.8)})}catch(e){}
+}
+const sfx={tap:()=>tone([520],.05,"sine",.06),flip:()=>tone([330,440],.06),go:()=>tone([392,523,659],.09),
+  tick:()=>tone([880],.04,"square",.04),end:()=>tone([660,440,330],.16,"sawtooth",.08),win:()=>tone([523,659,784,1047],.1),lose:()=>tone([392,311,247],.15,"sawtooth",.07)};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+function shell(html,dockHtml,pill){
+  clearInterval(tick);
+  document.body.dataset.mode=S.mode;
+  app.innerHTML=`<div class="top"><div class="logo"><i></i>IMPOSTER</div>${pill||""}</div><div class="screen" style="display:flex;flex-direction:column;gap:14px">${html}</div>`;
+  dock.innerHTML=dockHtml||"";
+  window.scrollTo(0,0);
+}
+const roundPill=()=>`<div class="pill">${esc(MODES[S.mode].name)} · Round <b>${S.round}</b></div>`;
+
+/* ======================= SETUP ======================= */
+function setup(err){
+  const M=MODES[S.mode],n=S.players.length;
+  const maxImp=Math.max(1,Math.floor((n-1)/2));if(S.imps>maxImp)S.imps=maxImp;
+  const hasScores=Object.values(S.scores).some(v=>v>0);
+  shell(`
+  <div class="hero"><h1>Who's the<span>Imposter?</span></h1><p>Everyone gets the secret word except one. Talk it out, then vote them off.</p></div>
+
+  <div><p class="label">Game mode</p>
+  <div class="modes">${Object.entries(MODES).map(([k,m])=>`
+    <button class="mode" data-mode="${k}" aria-pressed="${S.mode===k}" style="--mc:${m.color}">
+      <span class="glyph">${m.glyph}</span><span class="mn">${m.name}</span><span class="md">${m.desc}</span>${m.age?`<span class="age">${m.age}</span>`:""}
+    </button>`).join("")}</div></div>
+
+  <div class="panel"><p class="label">Players <em>${n} / 16</em></p>
+    <div class="players">${S.players.map((p,i)=>`
+      <div class="prow">${av(p,i)}<input type="text" id="p${i}" value="${esc(p)}" maxlength="16" aria-label="Player ${i+1} name" autocomplete="off">
+      <button class="x" data-del="${i}" aria-label="Remove ${esc(p)}" ${n<=3?"disabled":""}>×</button></div>`).join("")}
+    </div>
+    ${n<16?`<button class="add" id="add" style="width:100%">+ Add player</button>`:""}
+  </div>
+
+  ${M.cats?`<div class="panel"><p class="label">${esc(M.name)} decks <em>${S.cats[S.mode].length} of ${Object.keys(M.cats).length}</em></p>
+    <div class="chips">${Object.keys(M.cats).map(c=>`<button class="chip" data-cat="${esc(c)}" aria-pressed="${S.cats[S.mode].includes(c)}">${esc(c)}</button>`).join("")}</div></div>`
+  :`<div class="panel"><p class="label">How Name Drop works</p><p style="margin:0;color:var(--dim);font-size:.92rem">One player's name becomes the secret word. Crew describes that person without saying who. The imposter has to figure out who everyone's talking about. Yes, it can land on you.</p></div>`}
+
+  <div class="panel opts">
+    <div class="opt"><div><div class="ol">Imposters</div><div class="os">Up to ${maxImp} with ${n} players</div></div>
+      <div class="stepper"><button id="impM" aria-label="Fewer imposters">−</button><output>${S.imps}</output><button id="impP" aria-label="More imposters">+</button></div></div>
+    <div class="opt"><div><div class="ol">Imposter clue</div><div class="os">What the imposter sees</div></div>
+      <div class="seg">${[["none","None"],["cat",S.mode==="names"?"Type":"Deck"],["hint",S.mode==="names"?"Letter":"Hint"]].map(([k,l])=>`<button data-hint="${k}" aria-pressed="${S.hint===k}">${l}</button>`).join("")}</div></div>
+    <div class="opt"><div><div class="ol">Talk time</div><div class="os">Before the vote</div></div>
+      <div class="stepper"><button id="tM" aria-label="Less time">−</button><output>${S.minutes}:00</output><button id="tP" aria-label="More time">+</button></div></div>
+    <div class="opt"><div><div class="ol">Sound & buzz</div></div><button class="switch" id="snd" aria-pressed="${S.sound}" aria-label="Sound"></button></div>
+  </div>
+
+  ${hasScores?`<div class="panel"><p class="label">Scoreboard <em>${plural(S.round,"round")}</em></p>${boardHtml()}<button class="linkbtn" id="reset">Reset scores</button></div>`:""}
+  `,`${err?`<p class="err">${esc(err)}</p>`:""}<button class="btn" id="go">${S.round?"Next round":"Start game"}<small>${plural(n,"player")} · ${plural(S.imps,"imposter")} · ${esc(M.name)}</small></button>`);
+
+  app.querySelectorAll("input[type=text]").forEach((el,i)=>{
+    el.addEventListener("input",()=>{const old=S.players[i];S.players[i]=el.value;if(S.scores[old]!=null&&!S.players.includes(old)){S.scores[el.value]=S.scores[old];delete S.scores[old]}el.previousElementSibling.textContent=(el.value.trim()[0]||"?").toUpperCase();save()});
+    el.addEventListener("keydown",e=>{if(e.key==="Enter")el.blur()});
+  });
+  app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{S.players.splice(+b.dataset.del,1);save();setup()});
+  const add=$("#add");if(add)add.onclick=()=>{let k=S.players.length+1;while(S.players.includes("Player "+k))k++;S.players.push("Player "+k);save();setup();const el=$("#p"+(S.players.length-1));el&&(el.focus(),el.select())};
+  app.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{S.mode=b.dataset.mode;sfx.tap();save();setup()});
+  app.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{const c=b.dataset.cat,a=S.cats[S.mode];S.cats[S.mode]=a.includes(c)?a.filter(x=>x!==c):[...a,c];sfx.tap();save();setup()});
+  app.querySelectorAll("[data-hint]").forEach(b=>b.onclick=()=>{S.hint=b.dataset.hint;sfx.tap();save();setup()});
+  $("#impM").onclick=()=>{S.imps=Math.max(1,S.imps-1);save();setup()};
+  $("#impP").onclick=()=>{S.imps=Math.min(maxImp,S.imps+1);save();setup()};
+  $("#tM").onclick=()=>{S.minutes=Math.max(1,S.minutes-1);save();setup()};
+  $("#tP").onclick=()=>{S.minutes=Math.min(10,S.minutes+1);save();setup()};
+  $("#snd").onclick=()=>{S.sound=!S.sound;save();setup();sfx.tap()};
+  const r=$("#reset");if(r)r.onclick=()=>{S.scores={};S.round=0;save();setup()};
+  document.getElementById("go").onclick=start;
+}
+
+function boardHtml(deltas){
+  const rows=S.players.map(p=>({p,pt:S.scores[p]||0,d:deltas?deltas[p]||0:0})).sort((a,b)=>b.pt-a.pt);
+  const top=rows[0]?rows[0].pt:0;
+  return `<ol class="board">${rows.map((r,k)=>`<li class="${top>0&&r.pt===top?"lead":""}"><span class="rk">${k+1}</span>${av(r.p,S.players.indexOf(r.p))}<span class="nm">${esc(r.p)}</span>${deltas?`<span class="d">${r.d?"+"+r.d:""}</span>`:""}<span class="pt">${r.pt}</span></li>`).join("")}</ol>`;
+}
+
+/* ======================= DEAL ======================= */
+function start(){
+  const names=S.players.map((p,i)=>p.trim()||("Player "+(i+1)));
+  if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return setup("Two players have the same name. Make each one different.");
+  if(names.length<3)return setup("You need at least 3 players.");
+  const M=MODES[S.mode];
+  let secret;
+  if(S.mode==="names"){
+    const last=(S.used.names||[]).slice(-1)[0];
+    const pool=names.filter(n=>n!==last);
+    const w=pick(pool.length?pool:names);
+    secret={w,c:"A player's name",h:`Starts with “${w.trim()[0].toUpperCase()}”`};
+    S.used.names=[...(S.used.names||[]),w].slice(-4);
+  }else{
+    if(!S.cats[S.mode].length)return setup("Turn on at least one deck.");
+    const pool=[];S.cats[S.mode].forEach(c=>M.cats[c].forEach(([w,h])=>pool.push({c,w,h})));
+    const used=S.used[S.mode]||[];
+    let fresh=pool.filter(x=>!used.includes(x.w));
+    if(!fresh.length){S.used[S.mode]=[];fresh=pool}
+    secret=pick(fresh);S.used[S.mode]=[...(S.used[S.mode]||[]),secret.w];
+  }
+  S.players=names;
+  const imps=shuffle(names.map((_,i)=>i)).slice(0,S.imps);
+  const crew=names.map((_,i)=>i).filter(i=>!imps.includes(i));
+  S.round++;save();
+  G={secret,imps,names,idx:0,first:pick(crew),vote:null};
+  sfx.go();
+  pass();
+}
+
+/* ======================= PASS & PEEK ======================= */
+function pass(){
+  const i=G.idx,name=G.names[i],imp=G.imps.includes(i),last=i===G.names.length-1;
+  let sub;
+  if(imp){
+    sub=S.hint==="cat"?`Clue: <b>${esc(G.secret.c)}</b>`:S.hint==="hint"?`Clue: <b>${esc(G.secret.h)}</b>`:"No clue. Listen and bluff.";
+    if(G.imps.length>1)sub+=`<br>${G.imps.length} imposters this round.`;
+  }else if(S.mode==="names"&&G.secret.w===name){
+    sub="That's you. Act natural.";
+  }else sub=S.mode==="names"?"Describe them without saying the name.":"Describe it. Don't give it away.";
+  shell(`
+  <div class="stage">
+    <div class="progress">${G.names.map((_,k)=>`<i class="${k<i?"done":k===i?"now":""}"></i>`).join("")}</div>
+    <div class="eyebrow">Pass the phone to</div>
+    <p class="who">${esc(name)}</p>
+    <button class="secret" id="sec" aria-label="Press and hold to see your role">
+      <div class="flip">
+        <div class="face back"><div class="ring">?</div><div class="hold">Press &amp; hold</div><div class="hs">Only ${esc(name)} looks. Let go to hide it.</div></div>
+        <div class="face front ${imp?"imp":""}">
+          <div class="tag">${imp?"You are":S.mode==="names"?"The name is":"The word is"}</div>
+          <div class="word">${imp?"The Imposter":esc(G.secret.w)}</div>
+          <div class="sub">${sub}</div>
+        </div>
+      </div>
+    </button>
+  </div>`,`<button class="btn" id="next" disabled>Hold the card to see your role</button>`,roundPill());
+
+  const sec=$("#sec"),next=document.getElementById("next");let seen=false,open=false;
+  const show=()=>{if(open)return;open=true;sec.classList.add("open");sfx.flip();buzz(15);if(!seen){seen=true;next.disabled=false;next.textContent=last?"Everyone's in · Start talking":`Done · Pass to ${G.names[i+1]}`}};
+  const hide=()=>{if(!open)return;open=false;sec.classList.remove("open")};
+  sec.addEventListener("pointerdown",e=>{e.preventDefault();try{sec.setPointerCapture(e.pointerId)}catch(_){}show()});
+  ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>sec.addEventListener(ev,hide));
+  sec.addEventListener("contextmenu",e=>e.preventDefault());
+  sec.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();show()}});
+  sec.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")hide()});
+  sec.addEventListener("blur",hide);
+  next.onclick=()=>{hide();sfx.tap();G.idx++;G.idx<G.names.length?pass():discuss()};
+}
+
+/* ======================= DISCUSSION ======================= */
+function discuss(keep){
+  const total=S.minutes*60;
+  let left=keep!=null?keep:total,paused=false;
+  const order=G.names.map((_,k)=>(G.first+k)%G.names.length);
+  const C=2*Math.PI*90;
+  shell(`
+  <div class="panel" style="text-align:center">
+    <div class="clock"><svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="90"/><circle class="bar" id="bar" cx="100" cy="100" r="90" stroke-dasharray="${C}" stroke-dashoffset="0"/></svg>
+      <div class="t"><div class="num" id="num">${fmt(left)}</div><div class="cap" id="cap">Talk it out</div></div></div>
+    <div class="ctrl" style="margin-top:12px"><button id="pause">Pause</button><button id="add30">+30 sec</button><button id="skip">Vote now</button></div>
+  </div>
+  <div class="panel"><p class="label">Clue order <em>One word each</em></p>
+    <ol class="order">${order.map((ix,k)=>`<li class="${k?"":"first"}"><span class="n">${k+1}</span>${av(G.names[ix],ix)}<span>${esc(G.names[ix])}</span>${k?"":`<span class="badge">Starts</span>`}</li>`).join("")}</ol>
+  </div>
+  <div class="panel"><p class="label">How to play</p>
+    <ol class="how"><li>Go around once. Each person gives <b>one word or short phrase</b> about the ${S.mode==="names"?"person":"secret"}.</li><li>Too obvious helps the imposter. Too vague makes you look guilty.</li><li>Argue, accuse, defend. When time's up, the phone goes around for a secret vote.</li></ol>
+  </div>`,`<button class="btn" id="vote">Start the secret vote</button>`,roundPill());
+
+  const num=$("#num"),bar=$("#bar"),cap=$("#cap");
+  const draw=()=>{num.textContent=left>0?fmt(left):"0:00";const f=Math.max(0,Math.min(1,left/Math.max(total,left)));bar.style.strokeDashoffset=C*(1-f);const low=left<=15;num.classList.toggle("low",low);bar.classList.toggle("low",low)};
+  draw();
+  tick=setInterval(()=>{if(paused||left<=0)return;left--;draw();if(left<=5&&left>0)sfx.tick();if(!left){cap.textContent="Time's up · Vote!";sfx.end();buzz([200,100,200])}},1000);
+  $("#pause").onclick=e=>{paused=!paused;e.target.textContent=paused?"Resume":"Pause";cap.textContent=paused?"Paused":"Talk it out"};
+  $("#add30").onclick=()=>{left+=30;cap.textContent="Talk it out";draw()};
+  const go=()=>{G.left=left;sfx.tap();vote()};
+  $("#skip").onclick=go;document.getElementById("vote").onclick=go;
+}
+const fmt=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+
+/* ======================= SECRET BALLOT ======================= */
+function vote(){G.ballots=[];G.vi=0;G.vote=null;sfx.tap();ballotHand()}
+function ballotHand(){
+  const i=G.vi,name=G.names[i];
+  shell(`
+  <div class="stage">
+    <div class="progress">${G.names.map((_,k)=>`<i class="${k<i?"done":k===i?"now":""}"></i>`).join("")}</div>
+    <div class="eyebrow">Secret vote · pass the phone to</div>
+    <p class="who">${esc(name)}</p>
+    <div class="panel" style="max-width:340px;text-align:center"><p style="margin:0;color:var(--dim)">Vote for who you think the imposter is. Nobody sees the votes until everyone's done.</p></div>
+  </div>`,
+  `<div class="row">${i===0?`<button class="btn sec" id="back" style="flex:0 0 34%">Back</button>`:""}<button class="btn" id="me">I'm ${esc(name)} · Vote</button></div>`,roundPill());
+  const b=document.getElementById("back");if(b)b.onclick=()=>discuss(G.left);
+  document.getElementById("me").onclick=()=>{sfx.flip();buzz(15);ballotPick()};
+}
+function ballotPick(){
+  const i=G.vi,name=G.names[i],imp=G.imps.includes(i);let pickd=null;
+  shell(`
+  <div class="hero" style="padding-top:2px"><h1 style="font-size:clamp(1.8rem,9vw,2.4rem)">${esc(name)},<span>who's the imposter?</span></h1>
+    <p>${imp?"You're the imposter. Vote like you aren't.":"Tap one player, then lock it in."}</p></div>
+  <div class="vgrid">${G.names.map((n,k)=>k===i?"":`<button class="vbtn" data-v="${k}" aria-pressed="false">${av(n,k)}<span>${esc(n)}</span></button>`).join("")}</div>`,
+  `<button class="btn" id="lock" disabled>Lock in my vote</button>`,roundPill());
+  app.querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{pickd=+b.dataset.v;sfx.tap();app.querySelectorAll("[data-v]").forEach(x=>x.setAttribute("aria-pressed",x===b));const l=document.getElementById("lock");l.disabled=false;l.textContent="Lock in "+G.names[pickd]});
+  document.getElementById("lock").onclick=()=>{G.ballots[i]=pickd;G.vi++;sfx.go();buzz(20);G.vi<G.names.length?ballotHand():tally()};
+}
+function tally(){
+  const n=G.names.length,cnt=G.names.map((_,k)=>G.ballots.filter(v=>v===k).length);
+  const max=Math.max(...cnt),lead=cnt.map((c,k)=>c===max?k:-1).filter(k=>k>=0);
+  G.vote=lead.length===1?lead[0]:-1;
+  const order=G.names.map((_,k)=>k).filter(k=>cnt[k]>0).sort((a,b)=>cnt[b]-cnt[a]);
+  const out=G.vote>=0?G.names[G.vote]:null;
+  shell(`
+  <div class="banner mid"><div class="k">The votes are in</div><div class="h">${out?esc(out):"It's a tie"}</div>
+    <div class="s">${out?`is voted out with ${plural(max,"vote")}.`:`${lead.map(k=>esc(G.names[k])).join(" & ")} tied. Nobody goes home.`}</div></div>
+  <div class="panel"><p class="label">Ballots <em>${plural(n,"vote")}</em></p>
+    <ol class="tl">${order.map(k=>`<li class="${k===G.vote?"out":""}">${av(G.names[k],k)}<span class="nm">${esc(G.names[k])}</span><span class="c">${cnt[k]}</span>
+      <span class="bar"><i style="width:${Math.round(cnt[k]/n*100)}%"></i></span>
+      <span class="from">from ${G.ballots.map((v,j)=>v===k?esc(G.names[j]):null).filter(Boolean).join(", ")}</span></li>`).join("")}</ol></div>`,
+  `<button class="btn" id="rev">${out?`Reveal ${esc(out)}`:"Reveal the imposter"}</button>`,roundPill());
+  sfx.end();buzz([60,40,60]);
+  document.getElementById("rev").onclick=()=>G.imps.includes(G.vote)?caught():finish("escape");
+}
+
+/* ======================= CAUGHT → LAST GUESS ======================= */
+function caught(){
+  const who=G.names[G.vote];
+  shell(`
+  <div class="banner mid"><div class="k">Busted</div><div class="h">${esc(who)}</div><div class="s">was ${G.imps.length>1?"an":"the"} imposter.</div></div>
+  <div class="panel guess"><p class="label" style="justify-content:center">Last chance</p>
+    <p style="margin:0;font-weight:600">${esc(who)}, say your guess for the ${S.mode==="names"?"name":"word"} out loud. If it's right, the imposter${G.imps.length>1?"s":""} still score.</p>
+    <div id="ans"></div>
+  </div>`,`<button class="btn" id="rev">They guessed · Show the ${S.mode==="names"?"name":"word"}</button>`,roundPill());
+  sfx.win();buzz(40);
+  document.getElementById("rev").onclick=()=>{
+    $("#ans").innerHTML=`<div class="eyebrow">It was</div><div class="w">${esc(G.secret.w)}</div>`;
+    sfx.flip();
+    dock.innerHTML=`<div class="row"><button class="btn sec" id="right" style="background:var(--surface-2)">Guessed right</button><button class="btn" id="wrong">Wrong guess</button></div>`;
+    document.getElementById("right").onclick=()=>finish("steal");
+    document.getElementById("wrong").onclick=()=>finish("crew");
+  };
+}
+
+/* ======================= RESULT + SCORES ======================= */
+function finish(outcome){
+  const impNames=G.imps.map(i=>G.names[i]),crewIdx=G.names.map((_,i)=>i).filter(i=>!G.imps.includes(i));
+  const d={},add=(n,k)=>d[n]=(d[n]||0)+k;
+  crewIdx.forEach(i=>{if(G.imps.includes(G.ballots[i]))add(G.names[i],1)});
+  if(outcome==="crew")crewIdx.forEach(i=>add(G.names[i],1));
+  if(outcome==="steal")impNames.forEach(n=>add(n,1));
+  if(outcome==="escape")impNames.forEach(n=>add(n,2));
+  for(const n in d)S.scores[n]=(S.scores[n]||0)+d[n];
+  save();
+  const voted=G.vote>=0?G.names[G.vote]:null;
+  const right=crewIdx.filter(i=>G.imps.includes(G.ballots[i])).length;
+  const B={
+    crew:["win","Crew wins","Imposter caught",`${esc(impNames.join(" & "))} got voted out and missed the guess.`],
+    steal:["mid","Stolen","Imposter steals it",`Caught, but guessed the ${S.mode==="names"?"name":"word"}. Sneaky.`],
+    escape:["lose","Imposter wins","Got away with it",voted?`You voted out ${esc(voted)}, who was innocent.`:"The vote tied, so nobody got voted out."]
+  }[outcome];
+  shell(`
+  <div class="banner ${B[0]}"><div class="k">${B[1]}</div><div class="h">${B[2]}</div><div class="s">${B[3]}</div></div>
+  <div class="facts">
+    <div class="fact"><div class="eyebrow">${impNames.length>1?"Imposters":"Imposter"}</div><div class="v imp">${impNames.map(esc).join("<br>")}</div></div>
+    <div class="fact"><div class="eyebrow">${S.mode==="names"?"The name":"The word"}</div><div class="v">${esc(G.secret.w)}</div></div>
+  </div>
+  <div class="panel"><p class="label">Who called it <em>${right} of ${crewIdx.length} right</em></p>
+    <ul class="calls">${G.names.map((n,i)=>{const t=G.ballots[i],imp=G.imps.includes(i),ok=G.imps.includes(t);
+      return `<li>${av(n,i)}<span class="nm">${esc(n)}<small>voted ${esc(G.names[t])}</small></span>${imp?`<span class="mk im">Imposter</span>`:ok?`<span class="mk ok">✓ Right</span>`:`<span class="mk no">✗ Fooled</span>`}</li>`}).join("")}</ul></div>
+  <div class="panel"><p class="label">Scoreboard <em>Round ${S.round}</em></p>${boardHtml(d)}
+    <p style="margin:12px 0 0;font-size:.8rem;color:var(--dim);line-height:1.5">+1 for voting for the imposter · +1 to all crew when the imposter is caught and misses the guess · Imposter +2 for escaping (a tie counts) · +1 for guessing the ${S.mode==="names"?"name":"word"} after being caught</p></div>`,
+  `<button class="btn" id="again">Next round<small>Same players · ${esc(MODES[S.mode].name)}</small></button><button class="linkbtn" id="edit" style="align-self:center">Change mode or players</button>`,roundPill());
+  outcome==="crew"?(sfx.win(),buzz(60)):(sfx.lose(),buzz([80,60,80]));
+  document.getElementById("again").onclick=start;
+  document.getElementById("edit").onclick=()=>setup();
+}
+
+setup();
+</script>
