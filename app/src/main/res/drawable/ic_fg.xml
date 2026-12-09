@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#ff5a3c" android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
-    <path android:strokeColor="#ffffff" android:strokeWidth="6" android:strokeLineCap="round" android:fillColor="#00000000"
-        android:pathData="M45,47 C45,40 50,37 54.5,37 C60,37 63.5,40.5 63.5,45.5 C63.5,52 55,52.5 55,60" />
-    <path android:fillColor="#ffffff" android:pathData="M55,66.5 m-3.8,0 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0" />
+    <!-- the crowd -->
+    <path android:fillColor="#5b5266" android:pathData="M30,51 m-8.5,0 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0 M13,110 L13,90 C13,74 20,66 30,66 C40,66 47,74 47,90 L47,110 Z" />
+    <path android:fillColor="#5b5266" android:pathData="M78,51 m-8.5,0 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0 M61,110 L61,90 C61,74 68,66 78,66 C88,66 95,74 95,90 L95,110 Z" />
+    <!-- the imposter -->
+    <path android:fillColor="#0f0e13" android:pathData="M54,43 m-15,0 a15,15 0 1,0 30,0 a15,15 0 1,0 -30,0 M29,110 L29,92 C29,71 40,59 54,59 C68,59 79,71 79,92 L79,110 Z" />
+    <path android:fillColor="#ff5a3c" android:pathData="M54,43 m-12,0 a12,12 0 1,0 24,0 a12,12 0 1,0 -24,0 M32,110 L32,90 C32,72 42,62 54,62 C66,62 76,72 76,90 L76,110 Z" />
+    <path android:fillColor="#ffffff" android:pathData="M44.5,44 C45.5,40.6 50,40 52,42.6 C51,45.6 46.5,46.4 44.5,44 Z M56,42.6 C58,40 62.5,40.6 63.5,44 C61.5,46.4 57,45.6 56,42.6 Z" />
+    <path android:fillColor="#0f0e13" android:pathData="M49.9,43.2 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0 M61.4,43.2 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" />
+    <path android:fillColor="#0f0e13" android:pathData="M43,38.5 L52,40 L51.6,41.4 L42.6,39.8 Z M65,38.5 L56,40 L56.4,41.4 L65.4,39.8 Z" />
 </vector>

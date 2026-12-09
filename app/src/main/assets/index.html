@@ -116,6 +116,7 @@ input[type=text]:focus{outline:none;border-color:var(--accent)}
 .back{background:var(--accent);color:var(--on-accent);background-image:repeating-linear-gradient(-45deg,rgba(0,0,0,.08) 0 12px,transparent 12px 24px)}
 .back .ring{width:96px;height:96px;border-radius:50%;border:4px solid currentColor;display:grid;place-items:center;font-family:var(--display);font-size:3.2rem;line-height:1}
 .back .hold{font-weight:800;font-size:1.05rem}
+.secret.used{cursor:default}.secret.used .back{background:var(--surface-2);color:var(--dim);background-image:none}
 .back .hs{font-size:.82rem;opacity:.8;max-width:22ch}
 .front{background:var(--paper);color:var(--ink);transform:rotateY(180deg)}
 .front .tag{font-family:var(--mono);font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#7b7584}
@@ -393,7 +394,7 @@ function pass(){
     <p class="who">${esc(name)}</p>
     <button class="secret" id="sec" aria-label="Press and hold to see your role">
       <div class="flip">
-        <div class="face back"><div class="ring">?</div><div class="hold">Press &amp; hold</div><div class="hs">Only ${esc(name)} looks. Let go to hide it.</div></div>
+        <div class="face back"><div class="ring">?</div><div class="hold">Press &amp; hold</div><div class="hs">Only ${esc(name)} looks. You get one look, so read it before you let go.</div></div>
         <div class="face front ${imp?"imp":""}">
           <div class="tag">${imp?"You are":S.mode==="names"?"The name is":"The word is"}</div>
           <div class="word">${imp?"The Imposter":esc(G.secret.w)}</div>
@@ -403,13 +404,17 @@ function pass(){
     </button>
   </div>`,`<button class="btn" id="next" disabled>Hold the card to see your role</button>`,roundPill());
 
-  const sec=$("#sec"),next=document.getElementById("next");let seen=false,open=false;
-  const show=()=>{if(open)return;open=true;sec.classList.add("open");sfx.flip();buzz(15);if(!seen){seen=true;next.disabled=false;next.textContent=last?"Everyone's in · Start talking":`Done · Pass to ${G.names[i+1]}`}};
-  const hide=()=>{if(!open)return;open=false;sec.classList.remove("open")};
+  const sec=$("#sec"),next=document.getElementById("next");let seen=false,open=false,used=false,t0=0;
+  const lock=()=>{used=true;sec.classList.add("used");sec.setAttribute("aria-label","Role already seen");
+    sec.querySelector(".ring").textContent="✓";sec.querySelector(".hold").textContent="Seen";
+    sec.querySelector(".hs").textContent="Card locked. Pass the phone on.";
+    seen=true;next.disabled=false;next.textContent=last?"Everyone's in · Start talking":`Done · Pass to ${G.names[i+1]}`};
+  const show=()=>{if(open||used)return;open=true;t0=Date.now();sec.classList.add("open");sfx.flip();buzz(15)};
+  const hide=()=>{if(!open)return;open=false;sec.classList.remove("open");if(Date.now()-t0>=500)lock()};
   sec.addEventListener("pointerdown",e=>{e.preventDefault();try{sec.setPointerCapture(e.pointerId)}catch(_){}show()});
   ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>sec.addEventListener(ev,hide));
   sec.addEventListener("contextmenu",e=>e.preventDefault());
-  sec.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();show()}});
+  sec.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)show()}});
   sec.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter")hide()});
   sec.addEventListener("blur",hide);
   next.onclick=()=>{hide();sfx.tap();G.idx++;G.idx<G.names.length?pass():discuss()};
